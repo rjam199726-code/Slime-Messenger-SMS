@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -133,6 +134,7 @@ class _AvatarEditorState extends State<_AvatarEditor> {
     'Ranger · green': Color(0xFF62D9A5),
     'Classic · silver': Color(0xFFD1D8F5),
     'No class · default': Color(0xFF79BFFF),
+    'No frame': Color(0x00000000),
   };
   final _url = TextEditingController();
   bool _busy = true;
@@ -165,10 +167,13 @@ class _AvatarEditorState extends State<_AvatarEditor> {
   Future<void> _pickGallery() async {
     final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 88);
     if (image == null) return;
+    final directory = await getApplicationDocumentsDirectory();
+    final extension = image.name.contains('.') ? image.name.split('.').last : 'jpg';
+    final saved = await File(image.path).copy('${directory.path}/${_key}_profile.$extension');
     final p = await SharedPreferences.getInstance();
-    await p.setString('${_key}_path', image.path);
+    await p.setString('${_key}_path', saved.path);
     await p.remove('${_key}_url');
-    if (mounted) setState(() { _path = image.path; _savedUrl = null; _url.clear(); });
+    if (mounted) setState(() { _path = saved.path; _savedUrl = null; _url.clear(); });
   }
   Future<void> _saveUrl() async {
     final value = _url.text.trim();
@@ -589,8 +594,25 @@ class _ZigzagConnector extends CustomPainter {
   final Color color;
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Path()..moveTo(size.width * .5, 0)..lineTo(size.width * .58, size.height * .5)..lineTo(size.width * .5, size.height);
-    canvas.drawPath(p, Paint()..color = color.withValues(alpha: .9)..strokeWidth = 5..style = PaintingStyle.stroke);
+    final center = size.width * .5;
+    final p = Path()
+      ..moveTo(center, 0)
+      ..cubicTo(center + 1, size.height * .22, center + 8, size.height * .3,
+          center + 7, size.height * .5)
+      ..cubicTo(center + 6, size.height * .7, center - 2, size.height * .78,
+          center, size.height);
+    final glow = Paint()
+      ..color = color.withValues(alpha: .22)
+      ..strokeWidth = 11
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final spine = Paint()
+      ..color = color.withValues(alpha: .9)
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    canvas.drawPath(p, glow);
+    canvas.drawPath(p, spine);
   }
   @override
   bool shouldRepaint(covariant _ZigzagConnector oldDelegate) => oldDelegate.color != color;
