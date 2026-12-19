@@ -1,13 +1,13 @@
 package com.rjam.slime_messenger
 
 import android.app.role.RoleManager
-import android.content.Context
 import android.content.Intent
+import android.database.Cursor
 import android.net.Uri
 import android.os.Build
+import android.provider.ContactsContract
 import android.provider.Telephony
 import android.telephony.SmsManager
-import android.database.Cursor
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,7 +21,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
             when (call.method) {
-                "isDefaultSmsApp" -> result.success(Telephony.Sms.getDefaultSmsPackage(this) == packageName)
+                "isDefaultSmsApp" -> result.success(isDefaultSms())
                 "requestDefaultSmsRole" -> requestSmsRole(result)
                 "getThreads" -> {
                     if (!isDefaultSms()) { result.error("NOT_DEFAULT", "Set Slime Messenger as the default SMS app first.", null); return@setMethodCallHandler }
@@ -34,10 +34,14 @@ class MainActivity : FlutterActivity() {
                 "sendSms" -> {
                     if (!isDefaultSms()) { result.error("NOT_DEFAULT", "Set Slime Messenger as the default SMS app first.", null); return@setMethodCallHandler }
                     try {
-                        val address = call.argument<String>("address") ?: error("Missing phone number")
-                        val body = call.argument<String>("body") ?: error("Missing message")
+                        val address = call.argument<String>("address")?.trim().orEmpty()
+                        val body = call.argument<String>("body").orEmpty()
+                        require(address.isNotEmpty()) { "Missing phone number" }
+                        require(body.isNotEmpty()) { "Message is empty" }
                         val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) getSystemService(SmsManager::class.java) else SmsManager.getDefault()
-                        manager.sendTextMessage(address, null, body, null, null)
+                        val parts = manager.divideMessage(body)
+                        if (parts.size > 1) manager.sendMultipartTextMessage(address, null, parts, null, null)
+                        else manager.sendTextMessage(address, null, body, null, null)
                         result.success(null)
                     } catch (e: Exception) { result.error("SEND_FAILED", e.message, null) }
                 }
@@ -74,26 +78,61 @@ class MainActivity : FlutterActivity() {
 
     private fun readThreads(): List<Map<String, Any?>> {
         val output = mutableListOf<Map<String, Any?>>()
-        val cursor = contentResolver.query(Uri.parse("content://mms-sms/conversations?simple=true"), null, null, null, "date DESC") ?: return output
+        val cursor = contentResolver.query(
+            Uri.parse("content://mms-sms/conversations?simple=true"),
+            arrayOf("_id", "recipient_ids", "snippet", "date"),
+            null, null, "date DESC"
+        ) ?: return output
         cursor.use {
-            while (it.moveToNext()) output.add(mapOf(
-                "threadId" to it.getLong(it.getColumnIndexOrThrow("_id")).toInt(),
-                "address" to (it.getString(it.getColumnIndex("recipient_ids")) ?: "Conversation"),
-                "snippet" to (it.getString(it.getColumnIndex("snippet")) ?: ""),
-                "date" to (it.getLong(it.getColumnIndex("date")))))
+            val idColumn = it.getColumnIndex("_id")
+            val recipientsColumn = it.getColumnIndex("recipient_ids")
+            val snippetColumn = it.getColumnIndex("snippet")
+            val dateColumn = it.getColumnIndex("date")
+            while (it.moveToNext()) {
+                val threadId = it.getLong(idColumn).toInt()
+                val recipientIds = if (recipientsColumn >= 0) it.getString(recipientsColumn).orEmpty() else ""
+                val addresses = recipientIds.split(',').mapNotNull { rawId ->
+                    val id = rawId.trim()
+                    if (id.isEmpty()) null else resolveCanonicalAddress(id)
+                }
+                val address = addresses.joinToString(", ").ifBlank { "Conversation $threadId" }
+                output.add(mapOf(
+                    "threadId" to threadId,
+                    "address" to address,
+                    "snippet" to if (snippetColumn >= 0) it.getString(snippetColumn).orEmpty() else "",
+                    "date" to if (dateColumn >= 0) it.getLong(dateColumn) else 0L
+                ))
+            }
         }
         return output
     }
 
+    private fun resolveCanonicalAddress(id: String): String? {
+        return try {
+            val cursor = contentResolver.query(
+                Uri.parse("content://mms-sms/canonical-addresses/$id"),
+                arrayOf("address"), null, null, null
+            ) ?: return null
+            cursor.use { if (it.moveToFirst()) it.getString(0) else null }
+        } catch (_: Exception) { null }
+    }
+
     private fun readMessages(threadId: Int): List<Map<String, Any?>> {
         val output = mutableListOf<Map<String, Any?>>()
-        val uri = Uri.parse("content://sms")
-        val cursor = contentResolver.query(uri, arrayOf("_id", "address", "body", "date", "type", "thread_id"), "thread_id=?", arrayOf(threadId.toString()), "date ASC") ?: return output
+        val cursor = contentResolver.query(
+            Uri.parse("content://sms"),
+            arrayOf("_id", "body", "date", "type", "thread_id"),
+            "thread_id=?", arrayOf(threadId.toString()), "date ASC"
+        ) ?: return output
         cursor.use {
+            val bodyColumn = it.getColumnIndex("body")
+            val dateColumn = it.getColumnIndex("date")
+            val typeColumn = it.getColumnIndex("type")
             while (it.moveToNext()) output.add(mapOf(
-                "body" to (it.getString(it.getColumnIndexOrThrow("body")) ?: ""),
-                "date" to it.getLong(it.getColumnIndexOrThrow("date")),
-                "type" to it.getInt(it.getColumnIndexOrThrow("type"))))
+                "body" to if (bodyColumn >= 0) it.getString(bodyColumn).orEmpty() else "",
+                "date" to if (dateColumn >= 0) it.getLong(dateColumn) else 0L,
+                "type" to if (typeColumn >= 0) it.getInt(typeColumn) else 0
+            ))
         }
         return output
     }
