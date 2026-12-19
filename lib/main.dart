@@ -288,7 +288,7 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
       Padding(padding: const EdgeInsets.fromLTRB(16, 13, 16, 12), child: Row(children: [
         const _SlimeMark(),
         const SizedBox(width: 12),
-        const Expanded(child: Text('Slime\nChat', style: TextStyle(fontSize: 27, height: .94, fontWeight: FontWeight.w900, color: Colors.white))),
+        const Expanded(child: Text('Chats', style: TextStyle(fontSize: 27, height: .94, fontWeight: FontWeight.w900, color: Colors.white))),
         IconButton(onPressed: _load, icon: const Icon(Icons.search, size: 29, color: _cyan)),
         IconButton(onPressed: _makeDefault, icon: const Icon(Icons.more_vert, color: _cyan)),
       ])),
