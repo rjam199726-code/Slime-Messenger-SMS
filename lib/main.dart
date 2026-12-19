@@ -108,20 +108,22 @@ class InboxPage extends StatefulWidget {
   @override
   State<InboxPage> createState() => _InboxPageState();
 }
-class _InboxPageState extends State<InboxPage> {
+class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
   final _sms = SmsService();
   List<SmsThread> _threads = [];
   bool _loading = true;
   String? _error;
   int _tab = 0;
   @override
-  void initState() { super.initState(); _load(); }
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
-    try {
-      final value = await _sms.getThreads();
-      if (mounted) setState(() { _threads = value; _loading = false; });
-    } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
+  void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); _load(); }
+  @override
+  void dispose() { WidgetsBinding.instance.removeObserver(this); super.dispose(); }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) { if (state == AppLifecycleState.resumed) _load(showLoading: false); }
+  Future<void> _load({bool showLoading = true}) async {
+    if (showLoading && mounted) setState(() { _loading = true; _error = null; });
+    try { final value = await _sms.getThreads(); if (mounted) setState(() { _threads = value; _loading = false; _error = null; }); }
+    catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
   }
   Future<void> _makeDefault() async {
     try { await _sms.requestDefaultSmsRole(); await _load(); }
@@ -186,7 +188,7 @@ class _InboxPageState extends State<InboxPage> {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 5),
-                Text(t.snippet, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC1C4F2), fontSize: 14)),
+                Row(children: [Expanded(child: Text(t.snippet, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC1C4F2), fontSize: 14))), if (t.date > 0) Padding(padding: const EdgeInsets.only(left: 6), child: Text(_smsTimeLabel(t.date), style: const TextStyle(color: Color(0xFF9DA8D7), fontSize: 10)))]),
               ])),
               const Icon(Icons.chevron_right, color: _cyan),
             ]),
@@ -277,11 +279,16 @@ class ConversationPage extends StatefulWidget {
   @override
   State<ConversationPage> createState() => _ConversationPageState();
 }
-class _ConversationPageState extends State<ConversationPage> {
+class _ConversationPageState extends State<ConversationPage> with WidgetsBindingObserver {
   late List<SmsMessage> _messages = widget.initialMessages;
-  final _text = TextEditingController(); bool _sending = false; bool _attachments = true;
+  final _text = TextEditingController(); bool _sending = false; bool _attachments = false;
   @override
-  void dispose() { _text.dispose(); super.dispose(); }
+  void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); }
+  @override
+  void dispose() { WidgetsBinding.instance.removeObserver(this); _text.dispose(); super.dispose(); }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) { if (state == AppLifecycleState.resumed) _refreshMessages(); }
+  Future<void> _refreshMessages() async { try { final updated = await widget.sms.getMessages(widget.thread.threadId); if (mounted) setState(() => _messages = updated); } catch (_) { /* Keep the last visible messages if refresh is temporarily unavailable. */ } }
   void _notReady(String feature) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$feature is not implemented yet.')));
   Future<void> _send() async {
     final body = _text.text.trim(); if (body.isEmpty || _sending) return;
@@ -396,7 +403,8 @@ class _ZigzagConnector extends CustomPainter {
 }
 String _smsTimeLabel(int timestamp) {
   if (timestamp <= 0) return '';
-  final date = DateTime.fromMillisecondsSinceEpoch(timestamp).toLocal();
+  final millis = timestamp < 1000000000000 ? timestamp * 1000 : timestamp;
+  final date = DateTime.fromMillisecondsSinceEpoch(millis).toLocal();
   final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
   return '$hour:${date.minute.toString().padLeft(2, '0')} ${date.hour >= 12 ? 'PM' : 'AM'}';
 }
