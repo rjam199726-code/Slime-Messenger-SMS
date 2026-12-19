@@ -215,8 +215,58 @@ class _SlimeMark extends StatelessWidget {
     width: 62, height: 62,
     decoration: BoxDecoration(color: const Color(0xFF192A62), border: Border.all(color: _cyan, width: 2),
       borderRadius: BorderRadius.circular(19)),
-    child: const Center(child: Text('✦', style: TextStyle(fontSize: 39, color: _cyan))),
+    child: CustomPaint(painter: _PixelMessengerSlime()),
   );
+}
+
+class _PixelMessengerSlime extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 64;
+    canvas.save();
+    canvas.scale(scale);
+    void pixels(Color color, List<Rect> blocks) {
+      final paint = Paint()..color = color;
+      for (final block in blocks) {
+        canvas.drawRect(block, paint);
+      }
+    }
+
+    // Compact pixel-art messenger slime, wizard cap, and sealed letter.
+    pixels(const Color(0xFF5CCCF0), [
+      const Rect.fromLTWH(16, 27, 32, 5),
+      const Rect.fromLTWH(11, 32, 42, 7),
+      const Rect.fromLTWH(8, 39, 48, 7),
+      const Rect.fromLTWH(12, 46, 40, 6),
+      const Rect.fromLTWH(20, 52, 24, 4),
+    ]);
+    pixels(const Color(0xFFB99AFF), [
+      const Rect.fromLTWH(26, 7, 12, 5),
+      const Rect.fromLTWH(21, 12, 22, 5),
+      const Rect.fromLTWH(17, 17, 30, 5),
+      const Rect.fromLTWH(13, 22, 38, 5),
+      const Rect.fromLTWH(9, 26, 9, 4),
+    ]);
+    pixels(const Color(0xFFEEE9FF), [
+      const Rect.fromLTWH(41, 35, 15, 12),
+      const Rect.fromLTWH(45, 31, 7, 4),
+    ]);
+    pixels(const Color(0xFF7A4BCB), [
+      const Rect.fromLTWH(46, 39, 5, 5),
+    ]);
+    pixels(const Color(0xFF17214B), [
+      const Rect.fromLTWH(21, 37, 4, 5),
+      const Rect.fromLTWH(39, 37, 4, 5),
+    ]);
+    pixels(const Color(0xFFFFFFFF), [
+      const Rect.fromLTWH(22, 37, 2, 2),
+      const Rect.fromLTWH(40, 37, 2, 2),
+    ]);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _PixelMessengerSlime oldDelegate) => false;
 }
 class _TabChip extends StatelessWidget {
   const _TabChip({required this.label, required this.icon, required this.selected, required this.onTap});
