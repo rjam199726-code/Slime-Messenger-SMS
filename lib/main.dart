@@ -7,7 +7,6 @@ const _panel2 = Color(0xFF1A2147);
 const _purple = Color(0xFF8D6BFF);
 const _cyan = Color(0xFF79BFFF);
 const _pink = Color(0xFFFF72CE);
-const _ink = Color(0xFF070A18);
 
 void main() => runApp(const SlimeMessengerApp());
 
