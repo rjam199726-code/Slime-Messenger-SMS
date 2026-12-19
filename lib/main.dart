@@ -1,4 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'sms_service.dart';
 
 const _bg = Color(0xFF090D20);
@@ -72,20 +75,161 @@ class _Portrait extends StatelessWidget {
   final String label;
   final Color color;
   final double size;
+  String get _id => label == 'You' ? 'sender' : 'receiver_$label';
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: size, height: size,
-    decoration: BoxDecoration(
-      color: _panel2,
-      border: Border.all(color: color, width: 3),
-      boxShadow: [BoxShadow(color: color.withValues(alpha: .28), blurRadius: 9)],
-    ),
-    child: Stack(children: [
-      Positioned.fill(child: CustomPaint(painter: _PixelCorners(color))),
-      Center(child: Text(label.isEmpty ? '?' : label.characters.first.toUpperCase(),
-        style: TextStyle(fontSize: size * .42, fontWeight: FontWeight.w900, color: color))),
-    ]),
+  Widget build(BuildContext context) => FutureBuilder<SharedPreferences>(
+    future: SharedPreferences.getInstance(),
+    builder: (context, snapshot) {
+      final prefs = snapshot.data;
+      final imagePath = prefs?.getString('avatar_${_id}_path');
+      final imageUrl = prefs?.getString('avatar_${_id}_url');
+      final frameValue = prefs?.getInt('avatar_${_id}_frame') ?? color.toARGB32();
+      final frame = Color(frameValue);
+      Widget picture = Center(child: Text(label.isEmpty ? '?' : label.characters.first.toUpperCase(),
+        style: TextStyle(fontSize: size * .42, fontWeight: FontWeight.w900, color: frame)));
+      if (imagePath != null && imagePath.isNotEmpty) {
+        picture = Image.file(File(imagePath), fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => picture);
+      } else if (imageUrl != null && imageUrl.isNotEmpty) {
+        picture = Image.network(imageUrl, fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => picture);
+      }
+      return GestureDetector(
+        onTap: () => Navigator.push(context, MaterialPageRoute(
+          builder: (_) => _AvatarEditor(id: _id, label: label, fallbackColor: color))),
+        child: Container(
+          width: size, height: size,
+          decoration: BoxDecoration(color: _panel2,
+            border: Border.all(color: frame, width: 3),
+            boxShadow: [BoxShadow(color: frame.withValues(alpha: .28), blurRadius: 9)]),
+          child: ClipRect(child: Stack(children: [
+            Positioned.fill(child: picture),
+            Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _PixelCorners(frame)))),
+            Positioned(right: 1, bottom: 1, child: Icon(Icons.edit, size: size * .18,
+              color: Colors.white.withValues(alpha: .85))),
+          ])),
+        ),
+      );
+    },
   );
+}
+
+class _AvatarEditor extends StatefulWidget {
+  const _AvatarEditor({required this.id, required this.label, required this.fallbackColor});
+  final String id;
+  final String label;
+  final Color fallbackColor;
+  @override
+  State<_AvatarEditor> createState() => _AvatarEditorState();
+}
+
+class _AvatarEditorState extends State<_AvatarEditor> {
+  static const _frames = <String, Color>{
+    'Mage · violet': Color(0xFFB28BFF),
+    'Warrior · crimson': Color(0xFFFF777E),
+    'Rogue · cyan': Color(0xFF79BFFF),
+    'Cleric · rose': Color(0xFFFF72CE),
+    'Ranger · green': Color(0xFF62D9A5),
+    'Classic · silver': Color(0xFFD1D8F5),
+    'No class · default': Color(0xFF79BFFF),
+  };
+  final _url = TextEditingController();
+  bool _busy = true;
+  String? _path;
+  String? _savedUrl;
+  int? _frame;
+  String get _key => 'avatar_${widget.id}';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _path = p.getString('${_key}_path');
+      _savedUrl = p.getString('${_key}_url');
+      _url.text = _savedUrl ?? '';
+      _frame = p.getInt('${_key}_frame') ?? widget.fallbackColor.toARGB32();
+      _busy = false;
+    });
+  }
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+  Future<void> _pickGallery() async {
+    final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 88);
+    if (image == null) return;
+    final p = await SharedPreferences.getInstance();
+    await p.setString('${_key}_path', image.path);
+    await p.remove('${_key}_url');
+    if (mounted) setState(() { _path = image.path; _savedUrl = null; _url.clear(); });
+  }
+  Future<void> _saveUrl() async {
+    final value = _url.text.trim();
+    final uri = Uri.tryParse(value);
+    if (uri == null || !uri.hasAuthority || !['http', 'https'].contains(uri.scheme)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid http or https image URL.')));
+      return;
+    }
+    final p = await SharedPreferences.getInstance();
+    await p.setString('${_key}_url', value);
+    await p.remove('${_key}_path');
+    if (mounted) setState(() { _savedUrl = value; _path = null; });
+  }
+  Future<void> _saveFrame(Color color) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setInt('${_key}_frame', color.toARGB32());
+    if (mounted) setState(() => _frame = color.toARGB32());
+  }
+  Future<void> _clearImage() async {
+    final p = await SharedPreferences.getInstance();
+    await p.remove('${_key}_path');
+    await p.remove('${_key}_url');
+    if (mounted) setState(() { _path = null; _savedUrl = null; _url.clear(); });
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (_busy) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final selected = Color(_frame ?? widget.fallbackColor.toARGB32());
+    return Scaffold(
+      appBar: AppBar(title: Text('Customize ${widget.label}')),
+      body: ListView(padding: const EdgeInsets.all(18), children: [
+        Center(child: Container(width: 126, height: 126,
+          decoration: BoxDecoration(color: _panel2, border: Border.all(color: selected, width: 5),
+            boxShadow: [BoxShadow(color: selected.withValues(alpha: .3), blurRadius: 16)]),
+          child: ClipRect(child: _path != null
+            ? Image.file(File(_path!), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 60))
+            : (_savedUrl?.isNotEmpty == true
+              ? Image.network(_savedUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 60))
+              : const Icon(Icons.person, size: 60))))),
+        const SizedBox(height: 22),
+        const Text('Profile picture', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        const SizedBox(height: 8),
+        FilledButton.icon(onPressed: _pickGallery, icon: const Icon(Icons.photo_library), label: const Text('Choose from gallery')),
+        const SizedBox(height: 12),
+        TextField(controller: _url, keyboardType: TextInputType.url,
+          decoration: const InputDecoration(labelText: 'Image URL', hintText: 'https://example.com/photo.jpg', border: OutlineInputBorder())),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(onPressed: _saveUrl, icon: const Icon(Icons.link), label: const Text('Use image URL')),
+        TextButton(onPressed: _clearImage, child: const Text('Remove picture')),
+        const Divider(height: 32),
+        const Text('Class frame', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 9, runSpacing: 9, children: _frames.entries.map((entry) =>
+          ChoiceChip(label: Text(entry.key), selected: selected.toARGB32() == entry.value.toARGB32(),
+            onSelected: (_) => _saveFrame(entry.value))).toList()),
+        const SizedBox(height: 18),
+        const Text('You can change this at any time. Sender and receiver profiles are saved separately.',
+          style: TextStyle(color: Colors.white60)),
+      ]),
+    );
+  }
 }
 
 class _PixelCorners extends CustomPainter {
