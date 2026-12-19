@@ -353,7 +353,7 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
       _BottomItem(icon: Icons.people, label: 'Contacts', selected: _tab == 1, onTap: () => setState(() => _tab = 1)),
       const Icon(Icons.diamond, color: _cyan, size: 34),
       _BottomItem(icon: Icons.groups, label: 'Groups', selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
-      _BottomItem(icon: Icons.settings, label: 'Settings', selected: false, onTap: _makeDefault),
+      _BottomItem(icon: Icons.settings, label: 'Profile', selected: false, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const _AvatarEditor(id: 'sender', label: 'You', fallbackColor: _pink)))),
     ]));
 }
 
