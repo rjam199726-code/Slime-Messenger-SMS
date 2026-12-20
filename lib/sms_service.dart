@@ -1,15 +1,16 @@
 import 'package:flutter/services.dart';
 
 class SmsThread {
-  const SmsThread({required this.threadId, required this.address, required this.displayName, required this.snippet, required this.date});
+  const SmsThread({required this.threadId, required this.address, required this.displayName, required this.snippet, required this.date, this.unread = 0});
   final int threadId;
   final String address;
   final String displayName;
   final String snippet;
   final int date;
+  final int unread;
   factory SmsThread.fromMap(Map<dynamic, dynamic> m) => SmsThread(
     threadId: (m['threadId'] as num).toInt(), address: m['address'] as String? ?? '',
-    displayName: m['displayName'] as String? ?? m['address'] as String? ?? '', snippet: m['snippet'] as String? ?? '', date: (m['date'] as num?)?.toInt() ?? 0);
+    displayName: m['displayName'] as String? ?? m['address'] as String? ?? '', snippet: m['snippet'] as String? ?? '', date: (m['date'] as num?)?.toInt() ?? 0, unread: (m['unread'] as num?)?.toInt() ?? 0);
 }
 class SmsMessage {
   const SmsMessage({required this.body, required this.sentByMe, required this.date});
