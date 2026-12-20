@@ -335,11 +335,16 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
               _Portrait(label: t.address, color: accent, size: 68),
               const SizedBox(width: 13),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                Row(children: [
+                  Expanded(child: Text(t.address, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                  if (t.date > 0) Text(_smsTimeLabel(t.date),
+                    style: const TextStyle(color: Color(0xFF9DA8D7), fontSize: 11)),
+                ]),
                 const SizedBox(height: 5),
-                Row(children: [Expanded(child: Text(t.snippet, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC1C4F2), fontSize: 14))), if (t.date > 0) Padding(padding: const EdgeInsets.only(left: 6), child: Text(_smsTimeLabel(t.date), style: const TextStyle(color: Color(0xFF9DA8D7), fontSize: 10)))]),
+                Text(t.snippet, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFFC1C4F2), fontSize: 14)),
               ])),
-              const Icon(Icons.chevron_right, color: _cyan),
             ]),
           ),
         ));
@@ -347,13 +352,12 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
     ));
   }
   Widget _bottomBar() => _Frame(color: const Color(0xFF0D1228), border: _purple,
-    padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 5),
+    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
     child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
       _BottomItem(icon: Icons.chat_bubble, label: 'Chats', selected: _tab == 0, onTap: () => setState(() => _tab = 0)),
       _BottomItem(icon: Icons.people, label: 'Contacts', selected: _tab == 1, onTap: () => setState(() => _tab = 1)),
-      const Icon(Icons.diamond, color: _cyan, size: 34),
       _BottomItem(icon: Icons.groups, label: 'Groups', selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
-      _BottomItem(icon: Icons.settings, label: 'Profile', selected: false, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const _AvatarEditor(id: 'sender', label: 'You', fallbackColor: _pink)))),
+      _BottomItem(icon: Icons.settings, label: 'Settings', selected: false, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const _AvatarEditor(id: 'sender', label: 'You', fallbackColor: _pink)))),
     ]));
 }
 
@@ -508,30 +512,43 @@ class _ConversationPageState extends State<ConversationPage> with WidgetsBinding
         ? const Center(child: Text('Say hello to start the conversation'))
         : ListView.builder(
           padding: const EdgeInsets.fromLTRB(9, 12, 9, 8),
-          itemCount: _messages.length,
-          itemBuilder: (_, i) {
-            final m = _messages[i];
+          itemCount: _messages.isEmpty ? 0 : _messages.length * 2 - 1,
+          itemBuilder: (_, index) {
+            if (index.isOdd) {
+              final next = _messages[index ~/ 2 + 1];
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: CustomPaint(
+                  painter: _ZigzagConnector(color: next.sentByMe ? _pink : _cyan),
+                  child: const SizedBox(height: 38, width: double.infinity),
+                ),
+              );
+            }
+            final m = _messages[index ~/ 2];
             final mine = m.sentByMe;
             final accent = mine ? _pink : _cyan;
-            return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              if (!mine) Padding(padding: const EdgeInsets.only(right: 5), child: _Portrait(label: widget.thread.address, color: _cyan, size: 48)),
-              Expanded(child: Column(children: [
-                CustomPaint(painter: _ZigzagConnector(color: accent), child: const SizedBox(height: 12, width: double.infinity)),
-                Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                if (!mine) Padding(padding: const EdgeInsets.only(right: 5),
+                  child: _Portrait(label: widget.thread.address, color: _cyan, size: 66)),
+                Expanded(child: Align(
+                  alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                   child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 310),
                     child: _Frame(color: mine ? const Color(0xFF4A145D) : const Color(0xFF14285D), border: accent,
                       padding: const EdgeInsets.fromLTRB(14, 11, 14, 8),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(m.body, style: const TextStyle(fontSize: 16, height: 1.3, color: Colors.white)),
                         Align(alignment: Alignment.bottomRight, child: Text(_smsTimeLabel(m.date),
-                          style: const TextStyle(fontSize: 10, color: Color(0xFFD4D4F6)))),
+                          style: const TextStyle(fontSize: 11, color: Color(0xFFD4D4F6)))),
                       ]),
                     ),
                   ),
-                ),
-              ])),
-              if (mine) Padding(padding: const EdgeInsets.only(left: 5), child: _Portrait(label: 'You', color: _pink, size: 48)),
-            ]);
+                )),
+                if (mine) Padding(padding: const EdgeInsets.only(left: 5),
+                  child: _Portrait(label: 'You', color: _pink, size: 66)),
+              ]),
+            );
           },
         )),
       _composer(),
@@ -594,25 +611,21 @@ class _ZigzagConnector extends CustomPainter {
   final Color color;
   @override
   void paint(Canvas canvas, Size size) {
-    final center = size.width * .5;
     final p = Path()
-      ..moveTo(center, 0)
-      ..cubicTo(center + 1, size.height * .22, center + 8, size.height * .3,
-          center + 7, size.height * .5)
-      ..cubicTo(center + 6, size.height * .7, center - 2, size.height * .78,
-          center, size.height);
-    final glow = Paint()
-      ..color = color.withValues(alpha: .22)
-      ..strokeWidth = 11
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    final spine = Paint()
-      ..color = color.withValues(alpha: .9)
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
+      ..moveTo(size.width * .24, 0)
+      ..lineTo(size.width * .70, 0)
+      ..lineTo(size.width * .78, size.height * .32)
+      ..lineTo(size.width * .52, size.height * .52)
+      ..lineTo(size.width * .77, size.height)
+      ..lineTo(size.width * .28, size.height)
+      ..lineTo(size.width * .49, size.height * .55)
+      ..close();
+    final glow = Paint()..color = color.withValues(alpha: .24)..style = PaintingStyle.fill;
+    final spine = Paint()..color = color.withValues(alpha: .78)..style = PaintingStyle.fill;
     canvas.drawPath(p, glow);
     canvas.drawPath(p, spine);
+    final edge = Paint()..color = color.withValues(alpha: .95)..style = PaintingStyle.stroke..strokeWidth = 2;
+    canvas.drawPath(p, edge);
   }
   @override
   bool shouldRepaint(covariant _ZigzagConnector oldDelegate) => oldDelegate.color != color;
