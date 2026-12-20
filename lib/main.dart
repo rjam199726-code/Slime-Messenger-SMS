@@ -5,12 +5,15 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'sms_service.dart';
 
-const _bg = Color(0xFF090D20);
-const _panel = Color(0xFF11172F);
-const _panel2 = Color(0xFF1A2147);
-const _purple = Color(0xFF8D6BFF);
+const _bg = Color(0xFF1C1D4D);
+const _panel = Color(0xFF24265F);
+const _panel2 = Color(0xFF2C2F72);
+const _purple = Color(0xFF8A7BFF);
+const _lav = Color(0xFFA9A2FF);
+const _lavText = Color(0xFFB9B5F7);
 const _cyan = Color(0xFF79BFFF);
 const _pink = Color(0xFFFF72CE);
+const _activePurple = Color(0xFF6A35C8);
 
 void main() => runApp(const SlimeMessengerApp());
 
@@ -109,8 +112,6 @@ class _Portrait extends StatelessWidget {
               clipper: _PortraitInnerClipper(),
               child: Stack(children: [
                 Positioned.fill(child: picture),
-                Positioned(right: 3, bottom: 3, child: Icon(Icons.edit, size: size * .16,
-                  color: Colors.white.withValues(alpha: .8))),
               ]),
             ),
           ),
@@ -344,39 +345,82 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: Column(children: [
+    body: _Backdrop(child: SafeArea(child: Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(9, 8, 9, 10), child: _Frame(
-        color: const Color(0xFF0D122A), border: _purple,
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        color: const Color(0xFF1B1C4F), border: _lav,
+        padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
         child: Row(children: [
-          const _SlimeMark(), const SizedBox(width: 10),
-          const Expanded(child: Text('Chats', style: TextStyle(fontSize: 29, height: .94, fontWeight: FontWeight.w900, color: Colors.white))),
-          IconButton(tooltip: 'Search conversations', onPressed: _load, icon: const Icon(Icons.search, size: 30, color: _cyan)),
-          IconButton(tooltip: 'Set as default SMS app', onPressed: _makeDefault, icon: const Icon(Icons.more_vert, color: _cyan)),
+          const _SlimeMark(), const SizedBox(width: 8),
+          Expanded(child: Text(const ['Chats', 'Contacts', 'Groups', 'Settings'][_tab],
+            style: const TextStyle(fontSize: 40, height: .94, fontWeight: FontWeight.w900, color: Colors.white))),
+          IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.search, size: 36, color: _lav)),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            color: _panel2,
+            icon: const Icon(Icons.more_vert, size: 32, color: _lav),
+            onSelected: (v) {
+              if (v == 'new') {
+                showDialog(context: context, builder: (_) => _NewMessageDialog(sms: _sms, onSent: _load));
+              } else if (v == 'default') {
+                _makeDefault();
+              } else {
+                _load();
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'new', child: Text('New message')),
+              PopupMenuItem(value: 'default', child: Text('Set as default SMS app')),
+              PopupMenuItem(value: 'refresh', child: Text('Refresh')),
+            ],
+          ),
         ]),
       )),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 15), child: Row(children: [
+      if (_tab != 3) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 6), child: Row(children: [
         _TabChip(label: 'Chats', icon: Icons.chat_bubble, selected: _tab == 0, onTap: () => setState(() => _tab = 0)),
-        const SizedBox(width: 7),
+        const SizedBox(width: 8),
         _TabChip(label: 'Contacts', icon: Icons.people, selected: _tab == 1, onTap: () => setState(() => _tab = 1)),
-        const SizedBox(width: 7),
-        _TabChip(label: 'Groups', icon: Icons.groups, selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
+        const SizedBox(width: 8),
+        _TabChip(label: 'Groups', icon: Icons.people, selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
       ])),
       if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
-      Expanded(child: _tab == 0 ? _inbox() : Center(child: Text(_tab == 1 ? 'Contacts will appear here' : 'Group messaging is not available yet', style: const TextStyle(color: Colors.white70)))),
-    ])),
-    floatingActionButton: FloatingActionButton(
-      backgroundColor: _purple,
-      onPressed: () => showDialog(context: context, builder: (_) => _NewMessageDialog(sms: _sms, onSent: _load)),
-      child: const Icon(Icons.add_comment, color: Colors.white),
-    ),
+      Expanded(child: _body()),
+      _BottomNav(index: _tab, onTap: (i) => setState(() => _tab = i)),
+    ]))),
   );
+  Widget _body() {
+    if (_tab == 0) return _inbox();
+    if (_tab == 3) return _settings();
+    return Center(child: Text(_tab == 1 ? 'Contacts will appear here' : 'Group messaging is not available yet',
+      style: const TextStyle(color: Colors.white70)));
+  }
+  Widget _settings() => ListView(padding: const EdgeInsets.all(14), children: [
+    _Frame(color: _panel, border: _lav, padding: const EdgeInsets.all(14), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Default SMS app', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text(_needsDefault ? 'Slime Messenger is not your default SMS app yet.' : 'Slime Messenger is your default SMS app.',
+          style: const TextStyle(color: _lavText)),
+        const SizedBox(height: 10),
+        FilledButton(onPressed: _makeDefault, style: FilledButton.styleFrom(backgroundColor: _activePurple),
+          child: const Text('Set as default SMS app')),
+      ])),
+    const SizedBox(height: 12),
+    InkWell(
+      onTap: () => Navigator.push(context, MaterialPageRoute(
+        builder: (_) => const _AvatarEditor(id: 'sender', label: 'You', fallbackColor: _pink))),
+      child: _Frame(color: _panel, border: _lav, padding: const EdgeInsets.all(14), child: const Row(children: [
+        Icon(Icons.face, color: _lav), SizedBox(width: 12),
+        Expanded(child: Text('Customize your profile picture and frame', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+        Icon(Icons.chevron_right, color: _lav),
+      ])),
+    ),
+  ]);
   Widget _inbox() {
     if (_loading) return const Center(child: CircularProgressIndicator(color: _purple));
     if (_needsDefault) return Center(child: Padding(
       padding: const EdgeInsets.all(26),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.sms_outlined, size: 52, color: _cyan),
+        const Icon(Icons.sms_outlined, size: 52, color: _lav),
         const SizedBox(height: 16),
         const Text('One quick setup step', textAlign: TextAlign.center,
           style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white)),
@@ -384,41 +428,60 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
         const Text('Android requires Slime Messenger to be your default SMS app before it can show or send your text messages.',
           textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, height: 1.4)),
         const SizedBox(height: 20),
-        FilledButton.icon(onPressed: _makeDefault, icon: const Icon(Icons.check_circle_outline),
-          label: const Text('Set as default SMS app')),
+        FilledButton.icon(onPressed: _makeDefault, style: FilledButton.styleFrom(backgroundColor: _activePurple),
+          icon: const Icon(Icons.check_circle_outline), label: const Text('Set as default SMS app')),
       ]),
     ));
     if (_threads.isEmpty) return RefreshIndicator(onRefresh: _load, child: ListView(children: const [
       SizedBox(height: 100), Center(child: Text('No SMS conversations yet', style: TextStyle(color: Colors.white60))),
     ]));
     return RefreshIndicator(onRefresh: _load, child: ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 92),
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
       itemCount: _threads.length,
       itemBuilder: (context, i) {
         final t = _threads[i];
         final colors = [_cyan, const Color(0xFFB28BFF), const Color(0xFFFF777E), const Color(0xFFFFD078), const Color(0xFF62D9A5), _pink];
         final accent = colors[i % colors.length];
-        return Padding(padding: const EdgeInsets.only(bottom: 8), child: InkWell(
+        final selected = i == 0;
+        final row = Row(children: [
+          _Portrait(label: t.displayName, color: accent, size: 72),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white)),
+            const SizedBox(height: 4),
+            Text(t.snippet, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: _lavText, fontSize: 16.5)),
+          ])),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(t.date > 0 ? _smsTimeLabel(t.date) : '', style: const TextStyle(color: _lavText, fontSize: 14.5)),
+            const SizedBox(height: 8),
+            t.unread > 0
+              ? Container(
+                  constraints: const BoxConstraints(minWidth: 30),
+                  height: 30,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(color: const Color(0xFFE5242B),
+                    borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.white54, width: 1.5)),
+                  child: Text(t.unread > 99 ? '99+' : '${t.unread}',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                )
+              : const SizedBox(height: 30),
+          ]),
+        ]);
+        return InkWell(
           onTap: () => _openThread(t),
-          child: _Frame(color: i == 0 ? const Color(0xFF392080) : _panel, border: accent,
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-            child: Row(children: [
-              _Portrait(label: t.displayName, color: accent, size: 58),
-              const SizedBox(width: 11),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text(t.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-                  if (t.date > 0) Text(_smsTimeLabel(t.date),
-                    style: const TextStyle(color: Color(0xFF9DA8D7), fontSize: 11)),
-                ]),
-                const SizedBox(height: 5),
-                Text(t.snippet, maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFFC1C4F2), fontSize: 13)),
-              ])),
-            ]),
-          ),
-        ));
+          child: selected
+            ? Padding(padding: const EdgeInsets.symmetric(vertical: 2),
+                child: _Frame(color: const Color(0xFF4A2AA8), border: _lav,
+                  padding: const EdgeInsets.fromLTRB(8, 8, 12, 8), child: row))
+            : Container(
+                padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0x33A9A2FF), width: 1))),
+                child: row),
+        );
       },
     ));
   }
@@ -428,10 +491,8 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
 class _SlimeMark extends StatelessWidget {
   const _SlimeMark();
   @override
-  Widget build(BuildContext context) => Container(
-    width: 62, height: 62,
-    decoration: BoxDecoration(color: const Color(0xFF192A62), border: Border.all(color: _cyan, width: 2),
-      borderRadius: BorderRadius.circular(19)),
+  Widget build(BuildContext context) => SizedBox(
+    width: 78, height: 78,
     child: CustomPaint(painter: _PixelMessengerSlime()),
   );
 }
@@ -490,12 +551,82 @@ class _TabChip extends StatelessWidget {
   final String label; final IconData icon; final bool selected; final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Expanded(child: GestureDetector(onTap: onTap,
-    child: _Frame(color: selected ? const Color(0xFF5427A7) : _panel, border: selected ? _pink : _purple,
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 5),
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: BoxDecoration(
+        color: selected ? _activePurple : const Color(0xFF25276A),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: selected ? _lav : const Color(0xFF4B4D9A), width: 2.4),
+      ),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(icon, size: 18, color: selected ? Colors.white : _cyan), const SizedBox(width: 5),
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+        Icon(icon, size: 24, color: selected ? Colors.white : _lav), const SizedBox(width: 6),
+        Flexible(child: Text(label, overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: selected ? Colors.white : _lav))),
       ]))));
+}
+class _BottomNav extends StatelessWidget {
+  const _BottomNav({required this.index, required this.onTap});
+  final int index; final ValueChanged<int> onTap;
+  static const _items = [
+    (Icons.chat_bubble, 'Chats'), (Icons.people, 'Contacts'),
+    (Icons.diamond_outlined, 'Groups'), (Icons.settings, 'Settings'),
+  ];
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+    child: _Frame(color: const Color(0xFF1B1C4F), border: _lav,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      child: Row(children: [
+        for (var i = 0; i < _items.length; i++) Expanded(child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onTap(i),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: i == index ? BoxDecoration(color: _activePurple,
+              borderRadius: BorderRadius.circular(12), border: Border.all(color: _lav, width: 2.4)) : null,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(_items[i].$1, size: 34, color: i == index ? Colors.white : _lav),
+              const SizedBox(height: 2),
+              Text(_items[i].$2, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
+                color: i == index ? Colors.white : _lav)),
+            ]),
+          ),
+        )),
+      ])),
+  );
+}
+class _Backdrop extends StatelessWidget {
+  const _Backdrop({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(gradient: LinearGradient(
+      begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      colors: [Color(0xFF282A6C), Color(0xFF1B1C4B)])),
+    child: CustomPaint(painter: _PixelNoisePainter(), child: child),
+  );
+}
+class _PixelNoisePainter extends CustomPainter {
+  const _PixelNoisePainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Deterministic scatter of faint pixel squares for the textured backdrop.
+    var seed = 7;
+    int next() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed; }
+    const cell = 14.0;
+    final cols = (size.width / cell).ceil();
+    final rows = (size.height / cell).ceil();
+    final count = (cols * rows * .06).round();
+    for (var n = 0; n < count; n++) {
+      final x = (next() % cols) * cell;
+      final y = (next() % rows) * cell;
+      final w = cell * (1 + next() % 2);
+      final a = 0.025 + (next() % 5) * 0.012;
+      canvas.drawRect(Rect.fromLTWH(x, y, w, cell), Paint()..color = Colors.white.withValues(alpha: a));
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _PixelNoisePainter old) => false;
 }
 class _NewMessageDialog extends StatefulWidget {
   const _NewMessageDialog({required this.sms, required this.onSent});
@@ -557,7 +688,7 @@ class _ConversationPageState extends State<ConversationPage> with WidgetsBinding
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: Column(children: [
+    body: _Backdrop(child: SafeArea(child: Column(children: [
       _chatHeader(),
       Expanded(child: _messages.isEmpty
         ? const Center(child: Text('Say hello to start the conversation'))
@@ -569,38 +700,38 @@ class _ConversationPageState extends State<ConversationPage> with WidgetsBinding
               final next = _messages[index ~/ 2 + 1];
               return Center(
                 child: CustomPaint(
-                  painter: _MessageSpine(color: next.sentByMe ? _pink : _cyan),
-                  child: const SizedBox(height: 30, width: 78),
+                  painter: _MessageSpine(color: next.sentByMe ? const Color(0xFF9A4FE0) : const Color(0xFF5E6CF0)),
+                  child: const SizedBox(height: 34, width: 112),
                 ),
               );
             }
             final m = _messages[index ~/ 2];
             final mine = m.sentByMe;
-            final accent = mine ? _pink : _cyan;
+            final accent = mine ? const Color(0xFFFF6FE8) : const Color(0xFF7B9BFF);
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                if (!mine) Padding(padding: const EdgeInsets.only(right: 8),
-                  child: _Portrait(label: widget.thread.displayName, color: _cyan, size: 54)),
+                if (!mine) Padding(padding: const EdgeInsets.only(right: 4),
+                  child: _Portrait(label: widget.thread.displayName, color: _cyan, size: 66)),
                 Expanded(child: Align(
                   alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .70),
+                    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .66),
                     child: IntrinsicWidth(
                       child: _MessageBubble(
-                        color: mine ? const Color(0xFF42145A) : const Color(0xFF152957),
+                        color: mine ? const Color(0xFF7A2CA8) : const Color(0xFF263A8E),
                         border: accent, outgoing: mine,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(13, 9, 13, 8),
+                          padding: EdgeInsets.fromLTRB(mine ? 24 : 28, 11, mine ? 30 : 24, 11),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(m.body, softWrap: true,
-                                style: const TextStyle(fontSize: 15, height: 1.28, color: Colors.white)),
-                              const SizedBox(height: 3),
-                              Align(alignment: Alignment.bottomRight, child: Text(_smsTimeLabel(m.date),
-                                style: const TextStyle(fontSize: 10, color: Color(0xFFD4D4F6)))),
+                                style: const TextStyle(fontSize: 19, height: 1.25, color: Colors.white, fontWeight: FontWeight.w500)),
+                              const SizedBox(height: 4),
+                              Text(_smsTimeLabel(m.date),
+                                style: const TextStyle(fontSize: 13.5, color: Color(0xFFD4D4F6))),
                             ],
                           ),
                         ),
@@ -608,39 +739,62 @@ class _ConversationPageState extends State<ConversationPage> with WidgetsBinding
                     ),
                   ),
                 )),
-                if (mine) Padding(padding: const EdgeInsets.only(left: 8),
-                  child: _Portrait(label: 'You', color: _pink, size: 54)),
+                if (mine) Padding(padding: const EdgeInsets.only(left: 4),
+                  child: _Portrait(label: 'You', color: _pink, size: 66)),
               ]),
             );
           },
         )),
       _composer(),
-    ])),
+    ]))),
   );
-  Widget _chatHeader() => _Frame(color: const Color(0xFF0D122A), border: _purple,
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+  Widget _chatHeader() => Padding(padding: const EdgeInsets.fromLTRB(9, 8, 9, 8), child: _Frame(
+    color: const Color(0xFF1B1C4F), border: _lav,
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
     child: Row(children: [
-      IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back, color: _cyan)),
-      _Portrait(label: widget.thread.displayName, size: 62),
-      const SizedBox(width: 10),
+      IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_ios_new, size: 30, color: _purple)),
+      _Portrait(label: widget.thread.displayName, size: 70),
+      const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.thread.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-        const Text('SMS conversation', style: TextStyle(color: Color(0xFF65E6A7), fontSize: 12)),
+        Text(widget.thread.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 30, color: Colors.white)),
+        Row(children: [
+          Container(width: 16, height: 16, decoration: const BoxDecoration(color: Color(0xFF2EE05A), shape: BoxShape.circle,
+            boxShadow: [BoxShadow(color: Color(0x662EE05A), blurRadius: 6)])),
+          const SizedBox(width: 8),
+          const Text('SMS conversation', style: TextStyle(color: Color(0xFF2EE05A), fontSize: 17, fontWeight: FontWeight.w600)),
+        ]),
       ])),
-      IconButton(onPressed: () => _notReady('Call'), icon: const Icon(Icons.call, color: _cyan)),
-      IconButton(onPressed: () => _notReady('Conversation options'), icon: const Icon(Icons.more_vert, color: _cyan)),
-    ]));
+      IconButton(onPressed: () => _notReady('Call'), icon: const Icon(Icons.call, size: 32, color: _lav)),
+      IconButton(onPressed: () => _notReady('Conversation options'), icon: const Icon(Icons.more_vert, size: 30, color: _lav)),
+    ])));
   Widget _composer() => Column(mainAxisSize: MainAxisSize.min, children: [
-    Padding(padding: const EdgeInsets.fromLTRB(10, 7, 10, 6), child: Row(children: [
-      IconButton(onPressed: () => setState(() => _attachments = !_attachments), icon: const Icon(Icons.attach_file, color: _cyan, size: 28)),
-      Expanded(child: _Frame(color: const Color(0xFF0C1128), border: _purple, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        child: TextField(controller: _text, minLines: 1, maxLines: 4, style: const TextStyle(fontSize: 15),
-          decoration: const InputDecoration(hintText: 'Type a message...', border: InputBorder.none, isDense: true)))),
-      IconButton(onPressed: () => _notReady('Emoji picker'), icon: const Icon(Icons.emoji_emotions_outlined, color: _cyan)),
-      const SizedBox(width: 3),
-      _Frame(color: const Color(0xFF5424A5), border: _pink, padding: EdgeInsets.zero,
-        child: IconButton(onPressed: _sending ? null : _send, icon: const Icon(Icons.send, color: Colors.white))),
-    ])),
+    Padding(padding: const EdgeInsets.fromLTRB(9, 6, 9, 8), child: _Frame(
+      color: const Color(0xFF1B1C4F), border: _lav,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: Row(children: [
+        IconButton(onPressed: () => setState(() => _attachments = !_attachments), icon: const Icon(Icons.attach_file, color: _lav, size: 34)),
+        Expanded(child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          decoration: BoxDecoration(color: const Color(0xFF202258), borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: _purple, width: 2.2)),
+          child: Row(children: [
+            Expanded(child: TextField(controller: _text, minLines: 1, maxLines: 4, style: const TextStyle(fontSize: 18),
+              decoration: const InputDecoration(hintText: 'Type a message...', hintStyle: TextStyle(color: _lavText),
+                border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 12)))),
+            GestureDetector(onTap: () => _notReady('Emoji picker'),
+              child: const Icon(Icons.sentiment_satisfied_alt_outlined, color: Colors.white, size: 38)),
+          ]),
+        )),
+        const SizedBox(width: 8),
+        GestureDetector(
+          onTap: _sending ? null : _send,
+          child: Container(width: 58, height: 58,
+            decoration: BoxDecoration(color: const Color(0xFF7B3FE4), borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _lav, width: 2.4)),
+            child: const Icon(Icons.send, color: Colors.white, size: 30)),
+        ),
+      ]))),
     if (_attachments) _Frame(color: const Color(0xFF0D1228), border: _purple,
       padding: const EdgeInsets.all(8), child: GridView.count(
         crossAxisCount: 4, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
@@ -685,20 +839,18 @@ class _MessageBubbleClipper extends CustomClipper<Path> {
   final bool outgoing;
   @override
   Path getClip(Size s) {
-    const cut = 13.0;
+    // Slanted parallelogram body with a small pointer toward the avatar.
+    const k = 14.0; // slant
+    const t = 9.0;  // pointer depth
+    final w = s.width, h = s.height;
     final p = Path();
     if (outgoing) {
-      p.moveTo(cut, 0); p.lineTo(s.width-cut, 0); p.lineTo(s.width, cut);
-      p.lineTo(s.width, s.height-cut-10); p.lineTo(s.width-cut, s.height-10);
-      p.lineTo(cut, s.height-10); p.lineTo(0, s.height-cut-10);
-      p.lineTo(10, s.height-10); p.lineTo(6, s.height-25);
-      p.lineTo(cut, s.height-25); p.lineTo(0, s.height-25);
-      p.lineTo(0, cut); p.close();
+      p.moveTo(k, 0); p.lineTo(w - t, 0); p.lineTo(w - t, h * .34);
+      p.lineTo(w, h * .5); p.lineTo(w - t, h * .66); p.lineTo(w - t, h);
+      p.lineTo(0, h); p.close();
     } else {
-      p.moveTo(cut, 0); p.lineTo(s.width-cut, 0); p.lineTo(s.width, cut);
-      p.lineTo(s.width, s.height-cut-10); p.lineTo(s.width-cut, s.height-10);
-      p.lineTo(10, s.height-10); p.lineTo(14, s.height-25);
-      p.lineTo(0, s.height-25); p.lineTo(0, cut); p.close();
+      p.moveTo(t + k, 0); p.lineTo(w, 0); p.lineTo(w - k, h); p.lineTo(t, h);
+      p.lineTo(t, h * .66); p.lineTo(0, h * .5); p.lineTo(t, h * .34); p.close();
     }
     return p;
   }
@@ -736,33 +888,31 @@ class _MessageSpine extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // A compact, flowing S-curve visually links alternating message groups.
+    // Blocky lightning-bolt connector linking alternating message groups.
+    final w = size.width, h = size.height;
     final path = Path()
-      ..moveTo(size.width * .82, 1)
-      ..cubicTo(size.width * .82, size.height * .34,
-          size.width * .18, size.height * .28,
-          size.width * .18, size.height * .52)
-      ..cubicTo(size.width * .18, size.height * .78,
-          size.width * .82, size.height * .64,
-          size.width * .82, size.height - 1);
-
+      ..moveTo(w * .12, 0)
+      ..lineTo(w * .72, h * .42)
+      ..lineTo(w * .30, h * .58)
+      ..lineTo(w * .88, h);
     final glow = Paint()
-      ..color = color.withValues(alpha: .20)
+      ..color = color.withValues(alpha: .25)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 15
-      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 16
+      ..strokeJoin = StrokeJoin.miter
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
     final body = Paint()
-      ..color = color.withValues(alpha: .82)
+      ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 8
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = 9
+      ..strokeJoin = StrokeJoin.miter
+      ..strokeCap = StrokeCap.square;
     final highlight = Paint()
-      ..color = Color.lerp(color, Colors.white, .42)!
+      ..color = Color.lerp(color, Colors.white, .4)!
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round;
-
+      ..strokeWidth = 1.6
+      ..strokeJoin = StrokeJoin.miter
+      ..strokeCap = StrokeCap.square;
     canvas.drawPath(path, glow);
     canvas.drawPath(path, body);
     canvas.drawPath(path, highlight);
