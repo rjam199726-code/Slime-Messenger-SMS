@@ -194,11 +194,24 @@ class MainActivity : FlutterActivity() {
                     "address" to address.ifBlank { "Unknown recipient" },
                     "displayName" to contactName.ifBlank { "Unknown recipient" },
                     "snippet" to if (snippetColumn >= 0) it.getString(snippetColumn).orEmpty() else "",
-                    "date" to if (dateColumn >= 0) it.getLong(dateColumn) else 0L
+                    "date" to if (dateColumn >= 0) it.getLong(dateColumn) else 0L,
+                    "unread" to countUnread(threadId)
                 ))
             }
         }
         return output
+    }
+
+    private fun countUnread(threadId: Int): Int {
+        return try {
+            contentResolver.query(
+                Telephony.Sms.Inbox.CONTENT_URI,
+                arrayOf(Telephony.Sms._ID),
+                "thread_id=? AND read=0",
+                arrayOf(threadId.toString()),
+                null
+            )?.use { it.count } ?: 0
+        } catch (_: Exception) { 0 }
     }
 
     private fun resolveThreadAddress(threadId: Int): String? {
