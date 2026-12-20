@@ -25,7 +25,7 @@ class MainActivity : FlutterActivity() {
                 "requestDefaultSmsRole" -> requestSmsRole(result)
                 "requestContactsPermission" -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 7302)
+                        requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.POST_NOTIFICATIONS), 7302)
                     }
                     result.success(null)
                 }
