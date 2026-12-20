@@ -38,15 +38,55 @@ class MainActivity : FlutterActivity() {
                         val body = call.argument<String>("body").orEmpty()
                         require(address.isNotEmpty()) { "Missing phone number" }
                         require(body.isNotEmpty()) { "Message is empty" }
+                        val threadId = findOrCreateThreadId(address)
+                        val values = android.content.ContentValues().apply {
+                            put(Telephony.Sms.ADDRESS, address)
+                            put(Telephony.Sms.BODY, body)
+                            put(Telephony.Sms.DATE, System.currentTimeMillis())
+                            put(Telephony.Sms.READ, 1)
+                            put(Telephony.Sms.SEEN, 1)
+                            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_QUEUED)
+                            put(Telephony.Sms.STATUS, Telephony.Sms.STATUS_PENDING)
+                            if (threadId != null) put(Telephony.Sms.THREAD_ID, threadId)
+                        }
+                        val messageUri = contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
+                            ?: throw IllegalStateException("Android could not save the outgoing message.")
                         val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) getSystemService(SmsManager::class.java) else SmsManager.getDefault()
                         val parts = manager.divideMessage(body)
-                        if (parts.size > 1) manager.sendMultipartTextMessage(address, null, parts, null, null)
-                        else manager.sendTextMessage(address, null, body, null, null)
-                        result.success(null)
+                        val callbacks = ArrayList<android.app.PendingIntent>()
+                        parts.indices.forEach { index ->
+                            val callback = Intent(this, SmsSentReceiver::class.java)
+                                .setAction("com.rjam.slime_messenger.SMS_SENT")
+                                .putExtra("message_uri", messageUri.toString())
+                                .putExtra("part_index", index)
+                            callbacks.add(android.app.PendingIntent.getBroadcast(
+                                this, (messageUri.toString() + index).hashCode(), callback,
+                                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                            ))
+                        }
+                        try {
+                            if (parts.size > 1) manager.sendMultipartTextMessage(address, null, parts, callbacks, null)
+                            else manager.sendTextMessage(address, null, body, callbacks.first(), null)
+                            result.success(null)
+                        } catch (e: Exception) {
+                            contentResolver.update(messageUri, android.content.ContentValues().apply {
+                                put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_FAILED)
+                                put(Telephony.Sms.STATUS, Telephony.Sms.STATUS_FAILED)
+                            }, null, null)
+                            throw e
+                        }
                     } catch (e: Exception) { result.error("SEND_FAILED", e.message, null) }
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun findOrCreateThreadId(address: String): Long? {
+        val uri = Uri.parse("content://mms-sms/threadID").buildUpon()
+            .appendQueryParameter("recipient", address).build()
+        return contentResolver.query(uri, arrayOf("_id"), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getLong(0) else null
         }
     }
 
