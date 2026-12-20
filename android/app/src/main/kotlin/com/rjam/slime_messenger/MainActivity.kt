@@ -24,8 +24,16 @@ class MainActivity : FlutterActivity() {
                 "isDefaultSmsApp" -> result.success(isDefaultSms())
                 "requestDefaultSmsRole" -> requestSmsRole(result)
                 "requestContactsPermission" -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.POST_NOTIFICATIONS), 7302)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        val missing = mutableListOf<String>()
+                        if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            missing.add(android.Manifest.permission.READ_CONTACTS)
+                        }
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            missing.add(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 7302)
                     }
                     result.success(null)
                 }
