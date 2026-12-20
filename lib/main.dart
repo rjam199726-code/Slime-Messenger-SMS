@@ -316,8 +316,15 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
     catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
   }
   Future<void> _makeDefault() async {
-    try { await _sms.requestDefaultSmsRole(); await _load(); }
-    catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    try {
+      final accepted = await _sms.requestDefaultSmsRole();
+      if (accepted) {
+        await _sms.requestContactsPermission();
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
   }
   Future<void> _openThread(SmsThread thread) async {
     try {
