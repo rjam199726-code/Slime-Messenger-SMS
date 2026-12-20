@@ -11,8 +11,20 @@ android {
         applicationId "com.rjam.slime_messenger"
         minSdk 23
         targetSdk flutter.targetSdkVersion
-        versionCode 1
-        versionName "0.1.0"
+        versionCode 2
+        versionName "0.1.1"
+    }
+    signingConfigs {
+        debug {
+            // Use Gradle's local debug keystore for a consistently signed sideloadable APK.
+        }
+    }
+    buildTypes {
+        release {
+            // This app is currently distributed directly as an APK, not through Play.
+            // Explicit signing prevents an unsigned release APK from being published.
+            signingConfig signingConfigs.debug
+        }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
