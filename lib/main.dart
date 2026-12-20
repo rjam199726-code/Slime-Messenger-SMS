@@ -376,11 +376,11 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
           child: _Frame(color: i == 0 ? const Color(0xFF392080) : _panel, border: accent,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             child: Row(children: [
-              _Portrait(label: t.address, color: accent, size: 68),
+              _Portrait(label: t.displayName, color: accent, size: 68),
               const SizedBox(width: 13),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Expanded(child: Text(t.address, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  Expanded(child: Text(t.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
                   if (t.date > 0) Text(_smsTimeLabel(t.date),
                     style: const TextStyle(color: Color(0xFF9DA8D7), fontSize: 11)),
@@ -581,7 +581,7 @@ class _ConversationPageState extends State<ConversationPage> with WidgetsBinding
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                 if (!mine) Padding(padding: const EdgeInsets.only(right: 5),
-                  child: _Portrait(label: widget.thread.address, color: _cyan, size: 66)),
+                  child: _Portrait(label: widget.thread.displayName, color: _cyan, size: 66)),
                 Expanded(child: Align(
                   alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                   child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 310),
@@ -612,10 +612,10 @@ class _ConversationPageState extends State<ConversationPage> with WidgetsBinding
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
     child: Row(children: [
       IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back, color: _cyan)),
-      _Portrait(label: widget.thread.address, size: 54),
+      _Portrait(label: widget.thread.displayName, size: 62),
       const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.thread.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+        Text(widget.thread.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
         const Text('SMS conversation', style: TextStyle(color: Color(0xFF65E6A7), fontSize: 12)),
       ])),
       IconButton(onPressed: () => _notReady('Call'), icon: const Icon(Icons.call, color: _cyan)),
