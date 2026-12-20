@@ -422,14 +422,7 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
       },
     ));
   }
-  Widget _bottomBar() => _Frame(color: const Color(0xFF0D1228), border: _purple,
-    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-    child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-      _BottomItem(icon: Icons.chat_bubble, label: 'Chats', selected: _tab == 0, onTap: () => setState(() => _tab = 0)),
-      _BottomItem(icon: Icons.people, label: 'Contacts', selected: _tab == 1, onTap: () => setState(() => _tab = 1)),
-      _BottomItem(icon: Icons.groups, label: 'Groups', selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
-      _BottomItem(icon: Icons.settings, label: 'Settings', selected: false, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const _AvatarEditor(id: 'sender', label: 'You', fallbackColor: _pink)))),
-    ]));
+
 }
 
 class _SlimeMark extends StatelessWidget {
@@ -504,25 +497,6 @@ class _TabChip extends StatelessWidget {
         Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
       ]))));
 }
-class _BottomItem extends StatelessWidget {
-  const _BottomItem({required this.icon, required this.label, required this.selected, required this.onTap});
-  final IconData icon; final String label; final bool selected; final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => GestureDetector(onTap: onTap, child: Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-    child: _Frame(
-      color: selected ? const Color(0xFF5424A5) : Colors.transparent,
-      border: selected ? _pink : Colors.transparent,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, color: selected ? Colors.white : _cyan, size: 27),
-        Text(label, style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-          color: selected ? Colors.white : const Color(0xFFB9BCEB))),
-      ]),
-    ),
-  ));
-}
-
 class _NewMessageDialog extends StatefulWidget {
   const _NewMessageDialog({required this.sms, required this.onSent});
   final SmsService sms; final VoidCallback onSent;
