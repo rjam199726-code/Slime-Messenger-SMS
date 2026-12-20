@@ -287,6 +287,7 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
   final _sms = SmsService();
   List<SmsThread> _threads = [];
   bool _loading = true;
+  bool _needsDefault = false;
   String? _error;
   int _tab = 0;
   @override
@@ -297,18 +298,39 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) { if (state == AppLifecycleState.resumed) _load(showLoading: false); }
   Future<void> _load({bool showLoading = true}) async {
     if (showLoading && mounted) setState(() { _loading = true; _error = null; });
-    try { final value = await _sms.getThreads(); if (mounted) setState(() { _threads = value; _loading = false; _error = null; }); }
-    catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
+    try {
+      final isDefault = await _sms.isDefaultSmsApp();
+      if (!isDefault) {
+        if (mounted) setState(() {
+          _needsDefault = true;
+          _threads = [];
+          _loading = false;
+          _error = null;
+        });
+        return;
+      }
+      if (mounted) setState(() => _needsDefault = false);
+      final value = await _sms.getThreads();
+      if (mounted) setState(() { _threads = value; _loading = false; _error = null; });
+    } catch (e) {
+      if (mounted) setState(() { _error = e.toString(); _loading = false; });
+    }
   }
   Future<void> _makeDefault() async {
     try {
       final accepted = await _sms.requestDefaultSmsRole();
-      if (accepted) {
-        await _sms.requestContactsPermission();
+      if (!accepted) {
+        if (mounted) setState(() {
+          _needsDefault = true;
+          _loading = false;
+          _error = null;
+        });
+        return;
       }
+      await _sms.requestContactsPermission();
       await _load();
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() { _error = e.toString(); _loading = false; });
     }
   }
   Future<void> _openThread(SmsThread thread) async {
@@ -352,9 +374,23 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
   );
   Widget _inbox() {
     if (_loading) return const Center(child: CircularProgressIndicator(color: _purple));
+    if (_needsDefault) return Center(child: Padding(
+      padding: const EdgeInsets.all(26),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.sms_outlined, size: 52, color: _cyan),
+        const SizedBox(height: 16),
+        const Text('One quick setup step', textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white)),
+        const SizedBox(height: 9),
+        const Text('Android requires Slime Messenger to be your default SMS app before it can show or send your text messages.',
+          textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, height: 1.4)),
+        const SizedBox(height: 20),
+        FilledButton.icon(onPressed: _makeDefault, icon: const Icon(Icons.check_circle_outline),
+          label: const Text('Set as default SMS app')),
+      ]),
+    ));
     if (_threads.isEmpty) return RefreshIndicator(onRefresh: _load, child: ListView(children: const [
       SizedBox(height: 100), Center(child: Text('No SMS conversations yet', style: TextStyle(color: Colors.white60))),
-      SizedBox(height: 12), Center(child: Text('Set Slime Messenger as your default SMS app to begin.', style: TextStyle(color: Colors.white38))),
     ]));
     return RefreshIndicator(onRefresh: _load, child: ListView.builder(
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
