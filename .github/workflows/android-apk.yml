@@ -9,7 +9,7 @@ on:
       - "pubspec.yaml"
       - ".github/workflows/android-apk.yml"
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: android-apk-${{ github.ref }}
   cancel-in-progress: true
@@ -29,8 +29,10 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter build apk --release
-      - uses: actions/upload-artifact@v4
+      - name: Publish APK as a GitHub Release asset
+        uses: softprops/action-gh-release@v2
         with:
-          name: slime-messenger-android
-          path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
+          tag_name: android-build-${{ github.run_number }}
+          name: Slime Messenger Android build ${{ github.run_number }}
+          files: build/app/outputs/flutter-apk/app-release.apk
+          fail_on_unmatched_files: true
