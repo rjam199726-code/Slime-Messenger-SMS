@@ -34,11 +34,44 @@ class SmsReceiver : BroadcastReceiver() {
                 if (threadId != null) put(Telephony.Sms.THREAD_ID, threadId)
             }
             context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
+            showIncomingNotification(context, address, body)
         } catch (_: SecurityException) {
             // The OS only grants SMS provider access to the selected default SMS app.
         } catch (_: Exception) {
             // Never crash the broadcast delivery path on a provider error.
         }
+    }
+
+ 
+    private fun showIncomingNotification(context: Context, address: String, body: String) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val channelId = "incoming_sms"
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(
+                channelId, "Incoming messages", android.app.NotificationManager.IMPORTANCE_HIGH
+            )
+            manager.createNotificationChannel(channel)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val openApp = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pending = android.app.PendingIntent.getActivity(
+            context, address.hashCode(), openApp,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O)
+            android.app.Notification.Builder(context, channelId) else android.app.Notification.Builder(context)
+        val notification = builder
+            .setSmallIcon(context.applicationInfo.icon)
+            .setContentTitle(address)
+            .setContentText(body)
+            .setStyle(android.app.Notification.BigTextStyle().bigText(body))
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
+        manager.notify(address.hashCode(), notification)
     }
 
     /**
