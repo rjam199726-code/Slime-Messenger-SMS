@@ -102,18 +102,59 @@ class _Portrait extends StatelessWidget {
         child: Container(
           width: size, height: size,
           decoration: BoxDecoration(color: _panel2,
-            border: Border.all(color: frame, width: 3),
-            boxShadow: [BoxShadow(color: frame.withValues(alpha: .28), blurRadius: 9)]),
-          child: ClipRect(child: Stack(children: [
-            Positioned.fill(child: picture),
-            Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _PixelCorners(frame)))),
-            Positioned(right: 1, bottom: 1, child: Icon(Icons.edit, size: size * .18,
-              color: Colors.white.withValues(alpha: .85))),
-          ])),
+            boxShadow: [BoxShadow(color: frame.withValues(alpha: .38), blurRadius: 10)]),
+          child: CustomPaint(
+            foregroundPainter: _OrnatePortraitFrame(frame),
+            child: ClipPath(
+              clipper: _PortraitInnerClipper(),
+              child: Stack(children: [
+                Positioned.fill(child: picture),
+                Positioned(right: 3, bottom: 3, child: Icon(Icons.edit, size: size * .16,
+                  color: Colors.white.withValues(alpha: .8))),
+              ]),
+            ),
+          ),
         ),
       );
     },
   );
+}
+
+
+class _PortraitInnerClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size s) => Path()
+    ..moveTo(s.width * .20, 0)..lineTo(s.width * .80, 0)
+    ..lineTo(s.width, s.height * .20)..lineTo(s.width, s.height * .80)
+    ..lineTo(s.width * .80, s.height)..lineTo(s.width * .20, s.height)
+    ..lineTo(0, s.height * .80)..lineTo(0, s.height * .20)..close();
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+class _OrnatePortraitFrame extends CustomPainter {
+  _OrnatePortraitFrame(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size s) {
+    final unit = s.width / 24;
+    final base = Paint()..color = color;
+    final light = Paint()..color = Color.lerp(color, Colors.white, .48)!;
+    final shade = Paint()..color = Color.lerp(color, Colors.black, .42)!;
+    void b(double x,double y,double w,double h,Paint p) =>
+      canvas.drawRect(Rect.fromLTWH(x*unit,y*unit,w*unit,h*unit),p);
+    b(3,0,18,2,shade); b(5,1,14,1,light);
+    b(1,3,2,18,shade); b(0,5,1,14,light);
+    b(21,3,2,18,shade); b(23,5,1,14,light);
+    b(3,22,18,2,shade); b(5,23,14,1,light);
+    b(0,1,4,4,base); b(1,0,3,4,light); b(3,3,3,3,shade);
+    b(20,1,4,4,base); b(20,0,3,4,light); b(18,3,3,3,shade);
+    b(0,19,4,4,base); b(1,20,3,4,light); b(3,18,3,3,shade);
+    b(20,19,4,4,base); b(20,20,3,4,light); b(18,18,3,3,shade);
+    b(10,0,4,2,light); b(10,22,4,2,light);
+    b(0,10,2,4,light); b(22,10,2,4,light);
+  }
+  @override
+  bool shouldRepaint(covariant _OrnatePortraitFrame oldDelegate) => oldDelegate.color != color;
 }
 
 class _AvatarEditor extends StatefulWidget {
@@ -290,13 +331,16 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(16, 13, 16, 12), child: Row(children: [
-        const _SlimeMark(),
-        const SizedBox(width: 12),
-        const Expanded(child: Text('Chats', style: TextStyle(fontSize: 27, height: .94, fontWeight: FontWeight.w900, color: Colors.white))),
-        IconButton(onPressed: _load, icon: const Icon(Icons.search, size: 29, color: _cyan)),
-        IconButton(onPressed: _makeDefault, icon: const Icon(Icons.more_vert, color: _cyan)),
-      ])),
+      Padding(padding: const EdgeInsets.fromLTRB(9, 8, 9, 10), child: _Frame(
+        color: const Color(0xFF0D122A), border: _purple,
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        child: Row(children: [
+          const _SlimeMark(), const SizedBox(width: 10),
+          const Expanded(child: Text('Chats', style: TextStyle(fontSize: 29, height: .94, fontWeight: FontWeight.w900, color: Colors.white))),
+          IconButton(tooltip: 'Search conversations', onPressed: _load, icon: const Icon(Icons.search, size: 30, color: _cyan)),
+          IconButton(tooltip: 'Set as default SMS app', onPressed: _makeDefault, icon: const Icon(Icons.more_vert, color: _cyan)),
+        ]),
+      )),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 15), child: Row(children: [
         _TabChip(label: 'Chats', icon: Icons.chat_bubble, selected: _tab == 0, onTap: () => setState(() => _tab = 0)),
         const SizedBox(width: 7),
@@ -439,10 +483,16 @@ class _BottomItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GestureDetector(onTap: onTap, child: Padding(
     padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, color: selected ? Colors.white : _cyan, size: 25),
-      Text(label, style: TextStyle(fontSize: 10, color: selected ? Colors.white : const Color(0xFFB9BCEB))),
-    ]),
+    child: _Frame(
+      color: selected ? const Color(0xFF5424A5) : Colors.transparent,
+      border: selected ? _pink : Colors.transparent,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, color: selected ? Colors.white : _cyan, size: 27),
+        Text(label, style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+          color: selected ? Colors.white : const Color(0xFFB9BCEB))),
+      ]),
+    ),
   ));
 }
 
