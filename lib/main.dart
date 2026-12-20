@@ -585,13 +585,17 @@ class _ConversationPageState extends State<ConversationPage> with WidgetsBinding
                 Expanded(child: Align(
                   alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                   child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 310),
-                    child: _Frame(color: mine ? const Color(0xFF4A145D) : const Color(0xFF14285D), border: accent,
-                      padding: const EdgeInsets.fromLTRB(14, 11, 14, 8),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(m.body, style: const TextStyle(fontSize: 16, height: 1.3, color: Colors.white)),
-                        Align(alignment: Alignment.bottomRight, child: Text(_smsTimeLabel(m.date),
-                          style: const TextStyle(fontSize: 11, color: Color(0xFFD4D4F6)))),
-                      ]),
+                    child: _MessageBubble(
+                      color: mine ? const Color(0xFF4A145D) : const Color(0xFF14285D),
+                      border: accent, outgoing: mine,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(15, 11, 15, 9),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(m.body, style: const TextStyle(fontSize: 16, height: 1.3, color: Colors.white)),
+                          Align(alignment: Alignment.bottomRight, child: Text(_smsTimeLabel(m.date),
+                            style: const TextStyle(fontSize: 11, color: Color(0xFFD4D4F6)))),
+                        ]),
+                      ),
                     ),
                   ),
                 )),
@@ -644,6 +648,67 @@ class _ConversationPageState extends State<ConversationPage> with WidgetsBinding
         ],
       )),
   ]);
+}
+
+
+class _MessageBubble extends StatelessWidget {
+  const _MessageBubble({required this.color, required this.border, required this.outgoing, required this.child});
+  final Color color;
+  final Color border;
+  final bool outgoing;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    foregroundPainter: _MessageBubbleBorder(border, outgoing),
+    child: ClipPath(
+      clipper: _MessageBubbleClipper(outgoing),
+      child: DecoratedBox(
+        decoration: BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [Color.lerp(color, Colors.white, .08)!, color])),
+        child: child,
+      ),
+    ),
+  );
+}
+class _MessageBubbleClipper extends CustomClipper<Path> {
+  _MessageBubbleClipper(this.outgoing);
+  final bool outgoing;
+  @override
+  Path getClip(Size s) {
+    const cut = 13.0;
+    final p = Path();
+    if (outgoing) {
+      p.moveTo(cut, 0); p.lineTo(s.width-cut, 0); p.lineTo(s.width, cut);
+      p.lineTo(s.width, s.height-cut-10); p.lineTo(s.width-cut, s.height-10);
+      p.lineTo(cut, s.height-10); p.lineTo(0, s.height-cut-10);
+      p.lineTo(10, s.height-10); p.lineTo(6, s.height-25);
+      p.lineTo(cut, s.height-25); p.lineTo(0, s.height-25);
+      p.lineTo(0, cut); p.close();
+    } else {
+      p.moveTo(cut, 0); p.lineTo(s.width-cut, 0); p.lineTo(s.width, cut);
+      p.lineTo(s.width, s.height-cut-10); p.lineTo(s.width-cut, s.height-10);
+      p.lineTo(10, s.height-10); p.lineTo(14, s.height-25);
+      p.lineTo(0, s.height-25); p.lineTo(0, cut); p.close();
+    }
+    return p;
+  }
+  @override
+  bool shouldReclip(covariant _MessageBubbleClipper old) => old.outgoing != outgoing;
+}
+class _MessageBubbleBorder extends CustomPainter {
+  _MessageBubbleBorder(this.color, this.outgoing);
+  final Color color;
+  final bool outgoing;
+  @override
+  void paint(Canvas canvas, Size s) {
+    final path = _MessageBubbleClipper(outgoing).getClip(s);
+    canvas.drawPath(path, Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=3);
+    final shine = Paint()..color=Color.lerp(color,Colors.white,.42)!..strokeWidth=1.1..style=PaintingStyle.stroke;
+    canvas.drawPath(path,shine);
+  }
+  @override
+  bool shouldRepaint(covariant _MessageBubbleBorder old) => old.color != color || old.outgoing != outgoing;
 }
 
 class _Attachment extends StatelessWidget {
