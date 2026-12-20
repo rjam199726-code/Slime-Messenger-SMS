@@ -164,7 +164,11 @@ class MainActivity : FlutterActivity() {
                     .filter { it.isNotBlank() }
                 val addresses = recipientIdList.mapNotNull { id ->
                     resolveCanonicalAddress(id)?.trim()?.takeIf { it.isNotEmpty() }
-                }.distinct()
+                }.distinct().ifEmpty {
+                    // Some providers omit recipient_ids in the simplified thread
+                    // cursor. Recover the address from the newest SMS in this thread.
+                    resolveThreadAddress(threadId)?.let { listOf(it) } ?: emptyList()
+                }
                 val address = addresses.joinToString(", ")
                 val contactName = addresses.mapNotNull { resolveContactName(it) }
                     .distinct().joinToString(", ").ifBlank { address }
@@ -178,6 +182,20 @@ class MainActivity : FlutterActivity() {
             }
         }
         return output
+    }
+
+    private fun resolveThreadAddress(threadId: Int): String? {
+        return try {
+            contentResolver.query(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf(Telephony.Sms.ADDRESS),
+                "thread_id=? AND address IS NOT NULL",
+                arrayOf(threadId.toString()),
+                "date DESC"
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0)?.trim()?.takeIf { it.isNotEmpty() } else null
+            }
+        } catch (_: Exception) { null }
     }
 
     private fun resolveContactName(address: String): String? {
