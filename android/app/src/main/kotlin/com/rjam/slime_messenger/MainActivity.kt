@@ -157,15 +157,21 @@ class MainActivity : FlutterActivity() {
             while (it.moveToNext()) {
                 val threadId = it.getLong(idColumn).toInt()
                 val recipientIds = if (recipientsColumn >= 0) it.getString(recipientsColumn).orEmpty() else ""
-                val addresses = recipientIds.split(',').mapNotNull { rawId ->
-                    val id = rawId.trim()
-                    if (id.isEmpty()) null else resolveCanonicalAddress(id)
-                }
-                val address = addresses.joinToString(", ").ifBlank { "Conversation $threadId" }
+                // The provider may encode recipient IDs as comma- or
+                // whitespace-separated values depending on Android version.
+                val recipientIdList = recipientIds.trim()
+                    .split(Regex("[,\\s]+"))
+                    .filter { it.isNotBlank() }
+                val addresses = recipientIdList.mapNotNull { id ->
+                    resolveCanonicalAddress(id)?.trim()?.takeIf { it.isNotEmpty() }
+                }.distinct()
+                val address = addresses.joinToString(", ")
+                val contactName = addresses.mapNotNull { resolveContactName(it) }
+                    .distinct().joinToString(", ").ifBlank { address }
                 output.add(mapOf(
                     "threadId" to threadId,
-                    "address" to address,
-                    "displayName" to resolveContactName(address),
+                    "address" to address.ifBlank { "Unknown recipient" },
+                    "displayName" to contactName.ifBlank { "Unknown recipient" },
                     "snippet" to if (snippetColumn >= 0) it.getString(snippetColumn).orEmpty() else "",
                     "date" to if (dateColumn >= 0) it.getLong(dateColumn) else 0L
                 ))
