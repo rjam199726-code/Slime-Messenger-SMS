@@ -16,7 +16,7 @@ class SmsMessage {
   final bool sentByMe;
   final int date;
   factory SmsMessage.fromMap(Map<dynamic, dynamic> m) => SmsMessage(
-    body: m['body'] as String? ?? '', sentByMe: (m['type'] as num?)?.toInt() == 2,
+    body: m['body'] as String? ?? '', sentByMe: const [2, 5, 6].contains((m['type'] as num?)?.toInt()),
     date: (m['date'] as num?)?.toInt() ?? 0);
 }
 class SmsService {
