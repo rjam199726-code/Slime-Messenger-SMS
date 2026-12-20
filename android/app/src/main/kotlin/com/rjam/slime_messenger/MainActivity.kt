@@ -15,6 +15,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val channel = "com.rjam.slime_messenger/sms"
     private var pendingRoleResult: MethodChannel.Result? = null
+    private var pendingContactsResult: MethodChannel.Result? = null
     private val roleRequest = 7301
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -33,7 +34,11 @@ class MainActivity : FlutterActivity() {
                             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                             missing.add(android.Manifest.permission.POST_NOTIFICATIONS)
                         }
-                        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 7302)
+                        if (missing.isNotEmpty()) {
+                            pendingContactsResult = result
+                            requestPermissions(missing.toTypedArray(), 7302)
+                            return@setMethodCallHandler
+                        }
                     }
                     result.success(null)
                 }
@@ -130,6 +135,18 @@ class MainActivity : FlutterActivity() {
             intent.putExtra(Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, packageName)
             pendingRoleResult = result
             startActivityForResult(intent, roleRequest)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7302) {
+            pendingContactsResult?.success(null)
+            pendingContactsResult = null
         }
     }
 
