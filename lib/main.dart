@@ -593,11 +593,10 @@ class _ConversationPageState extends State<ConversationPage> with WidgetsBinding
           itemBuilder: (_, index) {
             if (index.isOdd) {
               final next = _messages[index ~/ 2 + 1];
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
+              return Center(
                 child: CustomPaint(
-                  painter: _ZigzagConnector(color: next.sentByMe ? _pink : _cyan),
-                  child: const SizedBox(height: 38, width: double.infinity),
+                  painter: _MessageSpine(color: next.sentByMe ? _pink : _cyan),
+                  child: const SizedBox(height: 30, width: 78),
                 ),
               );
             }
@@ -607,27 +606,36 @@ class _ConversationPageState extends State<ConversationPage> with WidgetsBinding
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                if (!mine) Padding(padding: const EdgeInsets.only(right: 5),
-                  child: _Portrait(label: widget.thread.displayName, color: _cyan, size: 66)),
+                if (!mine) Padding(padding: const EdgeInsets.only(right: 8),
+                  child: _Portrait(label: widget.thread.displayName, color: _cyan, size: 54)),
                 Expanded(child: Align(
                   alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 310),
-                    child: _MessageBubble(
-                      color: mine ? const Color(0xFF4A145D) : const Color(0xFF14285D),
-                      border: accent, outgoing: mine,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(15, 11, 15, 9),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(m.body, style: const TextStyle(fontSize: 16, height: 1.3, color: Colors.white)),
-                          Align(alignment: Alignment.bottomRight, child: Text(_smsTimeLabel(m.date),
-                            style: const TextStyle(fontSize: 11, color: Color(0xFFD4D4F6)))),
-                        ]),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .70),
+                    child: IntrinsicWidth(
+                      child: _MessageBubble(
+                        color: mine ? const Color(0xFF42145A) : const Color(0xFF152957),
+                        border: accent, outgoing: mine,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(13, 9, 13, 8),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(m.body, softWrap: true,
+                                style: const TextStyle(fontSize: 15, height: 1.28, color: Colors.white)),
+                              const SizedBox(height: 3),
+                              Align(alignment: Alignment.bottomRight, child: Text(_smsTimeLabel(m.date),
+                                style: const TextStyle(fontSize: 10, color: Color(0xFFD4D4F6)))),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 )),
-                if (mine) Padding(padding: const EdgeInsets.only(left: 5),
-                  child: _Portrait(label: 'You', color: _pink, size: 66)),
+                if (mine) Padding(padding: const EdgeInsets.only(left: 8),
+                  child: _Portrait(label: 'You', color: _pink, size: 54)),
               ]),
             );
           },
@@ -748,29 +756,46 @@ class _Attachment extends StatelessWidget {
       Text(label, style: const TextStyle(fontSize: 10, color: Colors.white)),
     ])));
 }
-class _ZigzagConnector extends CustomPainter {
-  _ZigzagConnector({required this.color});
+class _MessageSpine extends CustomPainter {
+  _MessageSpine({required this.color});
   final Color color;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Path()
-      ..moveTo(size.width * .24, 0)
-      ..lineTo(size.width * .70, 0)
-      ..lineTo(size.width * .78, size.height * .32)
-      ..lineTo(size.width * .52, size.height * .52)
-      ..lineTo(size.width * .77, size.height)
-      ..lineTo(size.width * .28, size.height)
-      ..lineTo(size.width * .49, size.height * .55)
-      ..close();
-    final glow = Paint()..color = color.withValues(alpha: .24)..style = PaintingStyle.fill;
-    final spine = Paint()..color = color.withValues(alpha: .78)..style = PaintingStyle.fill;
-    canvas.drawPath(p, glow);
-    canvas.drawPath(p, spine);
-    final edge = Paint()..color = color.withValues(alpha: .95)..style = PaintingStyle.stroke..strokeWidth = 2;
-    canvas.drawPath(p, edge);
+    // A compact, flowing S-curve visually links alternating message groups.
+    final path = Path()
+      ..moveTo(size.width * .82, 1)
+      ..cubicTo(size.width * .82, size.height * .34,
+          size.width * .18, size.height * .28,
+          size.width * .18, size.height * .52)
+      ..cubicTo(size.width * .18, size.height * .78,
+          size.width * .82, size.height * .64,
+          size.width * .82, size.height - 1);
+
+    final glow = Paint()
+      ..color = color.withValues(alpha: .20)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 15
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+    final body = Paint()
+      ..color = color.withValues(alpha: .82)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 8
+      ..strokeCap = StrokeCap.round;
+    final highlight = Paint()
+      ..color = Color.lerp(color, Colors.white, .42)!
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawPath(path, glow);
+    canvas.drawPath(path, body);
+    canvas.drawPath(path, highlight);
   }
+
   @override
-  bool shouldRepaint(covariant _ZigzagConnector oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(covariant _MessageSpine oldDelegate) => oldDelegate.color != color;
 }
 String _smsTimeLabel(int timestamp) {
   if (timestamp <= 0) return '';
