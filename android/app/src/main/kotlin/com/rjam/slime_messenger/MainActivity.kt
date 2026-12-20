@@ -104,7 +104,19 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun isDefaultSms() = Telephony.Sms.getDefaultSmsPackage(this) == packageName
+    /**
+     * On Android 10+, RoleManager is the authoritative source for whether
+     * this package currently holds ROLE_SMS. Keep the legacy package check
+     * only for older Android versions.
+     */
+    private fun isDefaultSms(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = getSystemService(RoleManager::class.java)
+            roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
+        } else {
+            Telephony.Sms.getDefaultSmsPackage(this) == packageName
+        }
+    }
 
     private fun requestSmsRole(result: MethodChannel.Result) {
         if (isDefaultSms()) { result.success(true); return }
