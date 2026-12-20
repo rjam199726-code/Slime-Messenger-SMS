@@ -278,21 +278,6 @@ class _AvatarEditorState extends State<_AvatarEditor> {
   }
 }
 
-class _PixelCorners extends CustomPainter {
-  _PixelCorners(this.color);
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size s) {
-    final p = Paint()..color = color;
-    for (final x in [3.0, s.width - 9]) {
-      canvas.drawRect(Rect.fromLTWH(x, 3, 6, 6), p);
-      canvas.drawRect(Rect.fromLTWH(x, s.height - 9, 6, 6), p);
-    }
-  }
-  @override
-  bool shouldRepaint(covariant _PixelCorners oldDelegate) => oldDelegate.color != color;
-}
-
 class InboxPage extends StatefulWidget {
   const InboxPage({super.key});
   @override
