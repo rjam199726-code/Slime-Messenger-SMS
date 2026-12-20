@@ -364,7 +364,6 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
       ])),
       if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
       Expanded(child: _tab == 0 ? _inbox() : Center(child: Text(_tab == 1 ? 'Contacts will appear here' : 'Group messaging is not available yet', style: const TextStyle(color: Colors.white70)))),
-      _bottomBar(),
     ])),
     floatingActionButton: FloatingActionButton(
       backgroundColor: _purple,
@@ -393,29 +392,29 @@ class _InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
       SizedBox(height: 100), Center(child: Text('No SMS conversations yet', style: TextStyle(color: Colors.white60))),
     ]));
     return RefreshIndicator(onRefresh: _load, child: ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 92),
       itemCount: _threads.length,
       itemBuilder: (context, i) {
         final t = _threads[i];
         final colors = [_cyan, const Color(0xFFB28BFF), const Color(0xFFFF777E), const Color(0xFFFFD078), const Color(0xFF62D9A5), _pink];
         final accent = colors[i % colors.length];
-        return Padding(padding: const EdgeInsets.only(bottom: 7), child: InkWell(
+        return Padding(padding: const EdgeInsets.only(bottom: 8), child: InkWell(
           onTap: () => _openThread(t),
           child: _Frame(color: i == 0 ? const Color(0xFF392080) : _panel, border: accent,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
             child: Row(children: [
-              _Portrait(label: t.displayName, color: accent, size: 68),
-              const SizedBox(width: 13),
+              _Portrait(label: t.displayName, color: accent, size: 58),
+              const SizedBox(width: 11),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Expanded(child: Text(t.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
                   if (t.date > 0) Text(_smsTimeLabel(t.date),
                     style: const TextStyle(color: Color(0xFF9DA8D7), fontSize: 11)),
                 ]),
                 const SizedBox(height: 5),
                 Text(t.snippet, maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFFC1C4F2), fontSize: 14)),
+                  style: const TextStyle(color: Color(0xFFC1C4F2), fontSize: 13)),
               ])),
             ]),
           ),
