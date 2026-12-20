@@ -23,6 +23,12 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "isDefaultSmsApp" -> result.success(isDefaultSms())
                 "requestDefaultSmsRole" -> requestSmsRole(result)
+                "requestContactsPermission" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 7302)
+                    }
+                    result.success(null)
+                }
                 "getThreads" -> {
                     if (!isDefaultSms()) { result.error("NOT_DEFAULT", "Set Slime Messenger as the default SMS app first.", null); return@setMethodCallHandler }
                     result.success(readThreads())
@@ -139,12 +145,24 @@ class MainActivity : FlutterActivity() {
                 output.add(mapOf(
                     "threadId" to threadId,
                     "address" to address,
+                    "displayName" to resolveContactName(address),
                     "snippet" to if (snippetColumn >= 0) it.getString(snippetColumn).orEmpty() else "",
                     "date" to if (dateColumn >= 0) it.getLong(dateColumn) else 0L
                 ))
             }
         }
         return output
+    }
+
+    private fun resolveContactName(address: String): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
+        return try {
+            val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(address))
+            contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        } catch (_: Exception) { null }
     }
 
     private fun resolveCanonicalAddress(id: String): String? {
